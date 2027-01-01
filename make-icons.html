@@ -1,0 +1,122 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis Icon Maker</title>
+<style>
+body {
+  background:#020817;
+  color:white;
+  font-family:Arial;
+  text-align:center;
+  padding:25px;
+}
+button {
+  display:block;
+  width:100%;
+  padding:16px;
+  margin:15px 0;
+  background:#00cfff;
+  color:#001020;
+  border:0;
+  border-radius:12px;
+  font-size:17px;
+  font-weight:bold;
+}
+input { margin:25px; }
+img { width:180px; max-width:80%; }
+</style>
+</head>
+<body>
+
+<h1>J.A.R.V.I.S.</h1>
+<p>Android Icon Creator</p>
+
+<input type="file" id="file" accept="image/*">
+
+<br>
+<img id="preview" hidden>
+
+<button id="make" disabled>
+CREATE BOTH PNG ICONS
+</button>
+
+<p id="status">Choose your Jarvis logo first.</p>
+
+<script>
+const file = document.getElementById("file");
+const preview = document.getElementById("preview");
+const make = document.getElementById("make");
+const status = document.getElementById("status");
+
+let image = new Image();
+
+file.onchange = () => {
+  const selected = file.files[0];
+  if (!selected) return;
+
+  const url = URL.createObjectURL(selected);
+
+  image.onload = () => {
+    preview.src = url;
+    preview.hidden = false;
+    make.disabled = false;
+    status.textContent = "Logo loaded!";
+  };
+
+  image.src = url;
+};
+
+function createPNG(size, filename) {
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#020817";
+  ctx.fillRect(0, 0, size, size);
+
+  const scale = Math.min(
+    size / image.width,
+    size / image.height
+  );
+
+  const width = image.width * scale;
+  const height = image.height * scale;
+
+  ctx.drawImage(
+    image,
+    (size - width) / 2,
+    (size - height) / 2,
+    width,
+    height
+  );
+
+  canvas.toBlob(blob => {
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+
+    link.href = url;
+    link.download = filename;
+    link.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }, "image/png");
+}
+
+make.onclick = () => {
+  createPNG(192, "icon-192.png");
+
+  setTimeout(() => {
+    createPNG(512, "icon-512.png");
+  }, 1000);
+
+  status.textContent = "Creating your Jarvis icons!";
+};
+</script>
+
+</body>
+</html>
