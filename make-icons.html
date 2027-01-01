@@ -1,0 +1,110 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis Icon Maker</title>
+<style>
+body {
+  background: #020817;
+  color: white;
+  font-family: Arial;
+  text-align: center;
+  padding: 25px;
+}
+img {
+  width: 220px;
+  max-width: 90%;
+  border-radius: 15px;
+}
+button {
+  display: block;
+  width: 100%;
+  padding: 17px;
+  margin: 18px 0;
+  background: #00dfff;
+  color: #001020;
+  border: 0;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: bold;
+}
+</style>
+</head>
+<body>
+
+<h1>J.A.R.V.I.S.</h1>
+<p>Automatic Icon Creator</p>
+
+<img id="logo" src="./jarvis.png" alt="Jarvis logo">
+
+<p id="status">Loading your logo...</p>
+
+<button onclick="downloadIcon(192)">
+Download 192 PNG
+</button>
+
+<button onclick="downloadIcon(512)">
+Download 512 PNG
+</button>
+
+<script>
+const logo = document.getElementById("logo");
+const status = document.getElementById("status");
+
+logo.onload = () => {
+  status.textContent = "Logo loaded successfully!";
+};
+
+logo.onerror = () => {
+  status.textContent =
+    "Cannot find jarvis.png. Check your filename.";
+};
+
+function downloadIcon(size) {
+  if (!logo.complete || !logo.naturalWidth) {
+    alert("Wait for the logo to load.");
+    return;
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#020817";
+  ctx.fillRect(0, 0, size, size);
+
+  const scale = Math.min(
+    size / logo.naturalWidth,
+    size / logo.naturalHeight
+  );
+
+  const w = logo.naturalWidth * scale;
+  const h = logo.naturalHeight * scale;
+
+  ctx.drawImage(
+    logo,
+    (size - w) / 2,
+    (size - h) / 2,
+    w,
+    h
+  );
+
+  canvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+
+    a.href = url;
+    a.download = `icon-${size}.png`;
+    a.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }, "image/png");
+}
+</script>
+
+</body>
+</html>
