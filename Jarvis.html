@@ -1,0 +1,477 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Jarvis</title>
+<meta name="claude:search" content="A personal AI assistant that runs on your own Claude account, with no API key. Type or speak tasks, keep a to-do list and remembered facts, set timers, search the web and hear replies read aloud. A voice assistant style chatbot.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* full-height column: header, transcript, timers, composer; two bottom sheets */
+:root{--bg:#eef1f6;--surface:#fff;--ink:#141a2e;--muted:#56607a;--line:#d5dae7;--accent:#383dcc;--on-accent:#fff;--signal:#955700;--code:#f3f5fa;
+--display:"Space Grotesk",system-ui,sans-serif;--body:Inter,system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1220;--surface:#191d30;--ink:#e8eaf4;--muted:#9ea5bf;--line:#2d3350;--accent:#9296ff;--on-accent:#0f1220;--signal:#ffbd57;--code:#121527;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1220;--surface:#191d30;--ink:#e8eaf4;--muted:#9ea5bf;--line:#2d3350;--accent:#9296ff;--on-accent:#0f1220;--signal:#ffbd57;--code:#121527;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);display:flex;flex-direction:column}
+.wrap{width:100%;max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+claude-header{display:flex;align-items:center;gap:8px;padding-block:10px;font-size:14px}
+claude-header button{height:28px;padding:0 10px;font-size:14px}
+h1{font:700 20px/1 var(--display);margin:0;flex:1}
+.meter{display:inline-flex;gap:3px;align-items:center;height:20px}
+.meter i{width:3px;height:8px;background:var(--accent);border-radius:2px}
+.meter i:nth-child(2){height:18px}.meter i:nth-child(3){height:12px}
+.busy .meter i{animation:m .8s ease-in-out infinite alternate}
+.busy .meter i:nth-child(2){animation-delay:.2s}.busy .meter i:nth-child(3){animation-delay:.4s}
+@keyframes m{from{transform:scaleY(.4)}to{transform:scaleY(1.2)}}
+@media (prefers-reduced-motion:reduce){.busy .meter i{animation:none}}
+#status{font:500 12px var(--mono);color:var(--muted);padding-block:0 8px;border-bottom:1px solid var(--line)}
+#status.off{color:var(--signal)}
+main{flex:1;min-height:0;overflow-y:auto}
+#log{display:flex;flex-direction:column;gap:12px;padding-block:16px}
+.msg{min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{align-self:flex-end;background:var(--accent);color:var(--on-accent);padding:8px 13px;border-radius:14px 14px 3px 14px;max-width:85%}
+.assistant{align-self:stretch}
+.system{align-self:center;font:500 12px var(--mono);color:var(--signal);text-align:center}
+pre{margin:8px 0;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;font:13px/1.5 var(--mono);white-space:pre}
+.copy{font-size:12px;padding:3px 9px}
+.src a{color:var(--accent);display:block;font-size:13px}
+#empty{padding-block:48px 16px}
+#empty h2{font:700 30px/1.15 var(--display);margin:0 0 6px;text-wrap:balance}
+#empty p{color:var(--muted);margin:0 0 18px}
+#chips{display:flex;flex-wrap:wrap;gap:8px}
+#timers{display:flex;flex-wrap:wrap;gap:6px;padding-block:4px}
+#timers button{font:500 13px var(--mono);color:var(--signal)}
+footer{border-top:1px solid var(--line);padding-block:10px 12px}
+form.bar{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;min-width:0;resize:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:16px;max-height:140px}
+.tools{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.tools button{font-size:13px;padding:4px 10px}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+#heard{font-size:13px;color:var(--muted)}
+dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px 16px 0 0;width:min(560px,100%);max-width:100%;max-height:82%;margin:auto auto 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow-y:auto}
+dialog::backdrop{background:rgba(5,8,20,.5)}
+dialog header{display:flex;justify-content:space-between;align-items:center}
+h3{font:600 15px var(--display);margin:18px 0 8px}
+dialog input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px}
+dialog textarea{display:block;width:100%;background:var(--bg);max-height:240px;resize:vertical;margin-bottom:8px}
+.log-action{align-self:center}
+.row{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.row span{flex:1;min-width:0;overflow-wrap:anywhere}
+.done span{text-decoration:line-through;color:var(--muted)}
+.hint{color:var(--muted);font-size:13px;margin:6px 0}
+a.login{color:var(--accent);font-weight:600}
+</style>
+
+<div class="wrap">
+  <claude-header>
+    <span class="meter" aria-hidden="true"><i></i><i></i><i></i></span>
+    <h1>Jarvis</h1>
+    <button id="openLists" type="button">Lists</button>
+    <button id="openSettings" type="button">Settings</button>
+    <claude-share></claude-share>
+  </claude-header>
+  <div id="status" role="status">Checking your Claude connection…</div>
+</div>
+
+<main>
+  <div class="wrap">
+    <div id="empty">
+      <h2>At your service.</h2>
+      <p>Open Settings and press Connect to Claude, then ask for anything.</p>
+      <div id="chips"></div>
+    </div>
+    <div id="log" aria-live="polite"></div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div id="timers"></div>
+    <div class="tools">
+      <button id="mic" type="button" aria-pressed="false" hidden>Speak</button>
+      <button id="web" type="button" aria-pressed="false" hidden>Search the web</button>
+      <span id="heard"></span>
+    </div>
+    <form class="bar" id="form">
+      <textarea id="input" rows="1" placeholder="Tell Jarvis what to do" aria-label="Message"></textarea>
+      <button class="primary" id="send" type="submit">Send</button>
+    </form>
+  </div>
+</footer>
+
+<dialog id="settings">
+  <header><strong>Settings</strong><button type="button" data-close>Close</button></header>
+  <h3>Claude account</h3>
+  <p class="hint" id="acct">Checking…</p>
+  <button class="primary" id="connect" type="button">Connect to Claude</button>
+  <p id="loginBox" hidden><a class="login" href="https://claude.ai/login" target="_blank" rel="noopener">Log in to Claude</a><span class="hint"> then open your Jarvis link again.</span></p>
+  <p class="hint">No API key. Replies count toward your own Claude usage limits. Jarvis can't read your other Claude chats.</p>
+  <h3><label for="custom">Your instructions for Jarvis</label></h3>
+  <textarea id="custom" rows="5" maxlength="8000" placeholder="Example: I'm working on a Python game. Give me complete files, not snippets."></textarea>
+  <button id="saveCustom" type="button">Save instructions</button>
+  <p class="hint">Sent with every message. They override Jarvis's default style.</p>
+  <h3><label for="name">What should Jarvis call you?</label></h3>
+  <input id="name" type="text" maxlength="30">
+  <h3>Voice</h3>
+  <label><input id="speak" type="checkbox"> Read replies aloud</label>
+  <h3>Chat</h3>
+  <button id="clear" type="button">Clear chat</button>
+</dialog>
+
+<dialog id="lists">
+  <header><strong>Lists</strong><button type="button" data-close>Close</button></header>
+  <h3>To-dos</h3>
+  <div id="tasks"></div>
+  <form class="bar" id="taskForm" style="margin-top:8px"><input id="taskInput" type="text" placeholder="New to-do" aria-label="New to-do"><button type="submit">Add</button></form>
+  <h3>Jarvis remembers</h3>
+  <div id="facts"></div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+let chat = store.get('chat', []);
+let cfg = store.get('cfg', { name: 'sir', speak: false });
+let timers = store.get('timers', []);
+let items = [], col = null, sample = null, perms = null, dictation = null;
+let ctl = null, webOn = false, audio = null;
+
+/* ---------- to-dos and memory (private to each signed-in person) ---------- */
+const dataReady = (async () => {
+  const [db, user] = await Promise.all([use('db'), use('user')]);
+  const id = user ? await user.id() : null;
+  if (!db || !id) { items = store.get('items', []); renderLists(); return; }
+  col = db.collection('data/users/' + id);
+  await new Promise(done => {
+    setTimeout(done, 6000);
+    col.onSnapshot(s => {
+      items = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.at - b.at);
+      renderLists(); done();
+    }, () => { note("Your lists can't be reached right now."); done(); });
+  });
+})().catch(() => { items = store.get('items', []); renderLists(); });
+
+async function addItem(kind, text) {
+  text = String(text || '').trim().slice(0, 500);
+  if (!text) throw new Error('Nothing to save');
+  await dataReady;
+  const doc = { kind, text, done: false, at: Date.now() };
+  if (col) return (await col.add(doc)).id;
+  doc.id = uid(); items.push(doc); store.set('items', items); renderLists();
+  return doc.id;
+}
+async function setDone(id, done) {
+  if (col) return col.doc(id).update({ done });
+  const it = items.find(i => i.id === id); if (it) it.done = done;
+  store.set('items', items); renderLists();
+}
+async function removeItem(id) {
+  if (col) return col.doc(id).delete();
+  items = items.filter(i => i.id !== id); store.set('items', items); renderLists();
+}
+const saveFailed = () => note("That change didn't save. Try again.");
+
+const getCustom = () => items.find(i => i.id === 'instructions')?.text || '';
+let customDirty = false;
+async function saveCustom() {
+  if (!customDirty) return;
+  await dataReady;
+  const doc = { kind: 'instructions', text: $('#custom').value.trim(), done: false, at: Date.now() };
+  customDirty = false;
+  try {
+    if (col) await col.doc('instructions').set(doc);
+    else { items = items.filter(i => i.id !== 'instructions').concat({ ...doc, id: 'instructions' }); store.set('items', items); }
+    $('#saveCustom').textContent = 'Saved';
+  } catch (e) { customDirty = true; $('#saveCustom').textContent = "Didn't save. Try again"; }
+}
+
+function renderLists() {
+  if (!customDirty && document.activeElement !== $('#custom')) $('#custom').value = getCustom();
+  for (const [kind, box, emptyText] of [['task', $('#tasks'), 'No to-dos yet. Say "add laundry to my list".'], ['fact', $('#facts'), 'Nothing yet. Say "remember that…".']]) {
+    box.replaceChildren();
+    const mine = items.filter(i => i.kind === kind);
+    if (!mine.length) box.append(el('p', 'hint', emptyText));
+    for (const it of mine) {
+      const row = el('div', 'row' + (it.done ? ' done' : ''));
+      if (kind === 'task') {
+        const c = el('input'); c.type = 'checkbox'; c.checked = !!it.done; c.setAttribute('aria-label', 'Done');
+        c.onchange = () => setDone(it.id, c.checked).catch(saveFailed);
+        row.append(c);
+      }
+      const x = el('button', 'copy', 'Delete'); x.type = 'button';
+      x.onclick = () => removeItem(it.id).catch(saveFailed);
+      row.append(el('span', '', it.text), x);
+      box.append(row);
+    }
+  }
+}
+
+/* ---------- timers, sound, voice ---------- */
+function setTimer(seconds, label) {
+  seconds = Math.round(Number(seconds));
+  if (!(seconds > 0 && seconds <= 86400)) throw new Error('seconds must be between 1 and 86400');
+  timers.push({ id: uid(), label: String(label || 'Timer').slice(0, 60), end: Date.now() + seconds * 1000 });
+  store.set('timers', timers); renderTimers();
+}
+function renderTimers() {
+  $('#timers').replaceChildren(...timers.map(t => {
+    const s = Math.max(0, Math.ceil((t.end - Date.now()) / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = String(s % 60).padStart(2, '0');
+    const b = el('button', '', `${t.label} ${h ? h + ':' + String(m).padStart(2, '0') : m}:${ss} ✕`);
+    b.type = 'button'; b.title = 'Cancel timer';
+    b.onclick = () => { timers = timers.filter(x => x.id !== t.id); store.set('timers', timers); renderTimers(); };
+    return b;
+  }));
+}
+function beep() {
+  if (!audio) return;
+  for (let i = 0; i < 3; i++) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(audio.destination);
+    o.start(audio.currentTime + i * .35); o.stop(audio.currentTime + i * .35 + .2);
+  }
+}
+function unlockSound() {
+  try { audio ||= new AudioContext(); audio.resume(); } catch {}
+  if (cfg.speak && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+}
+function speak(text) {
+  if (!cfg.speak || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?(```|$)/g, ' The code is on screen. ').slice(0, 1200)));
+}
+setInterval(() => {
+  if (!timers.length) return;
+  const due = timers.filter(t => t.end <= Date.now());
+  if (due.length) {
+    timers = timers.filter(t => !due.includes(t)); store.set('timers', timers);
+    for (const t of due) { note('Time is up: ' + t.label); beep(); speak('Time is up: ' + t.label); }
+  }
+  renderTimers();
+}, 1000);
+
+/* ---------- transcript ---------- */
+const scroll = () => { const m = $('main'); m.scrollTop = m.scrollHeight; };
+function render(box, text, sources) {
+  box.replaceChildren();
+  text.split('```').forEach((part, i) => {
+    if (i % 2 === 0) { if (part.trim()) box.append(el('div', '', part.trim())); return; }
+    const code = part.replace(/^[\w+#.-]*\n/, '');
+    const b = el('button', 'copy', 'Copy code'); b.type = 'button';
+    const pre = el('pre', '', code);
+    b.onclick = () => navigator.clipboard.writeText(code).then(() => b.textContent = 'Copied')
+      .catch(() => { getSelection().selectAllChildren(pre); b.textContent = 'Selected, now copy'; });
+    box.append(pre, b);
+  });
+  const links = (sources || []).filter(s => /^https?:\/\//.test(s.url));
+  if (links.length) {
+    const d = el('div', 'src');
+    for (const s of links.slice(0, 5)) { const a = el('a', '', s.title || s.url); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; d.append(a); }
+    box.append(d);
+  }
+}
+function bubble(m) {
+  const b = el('div', 'msg ' + (m.sys ? 'system' : m.role));
+  if (m.sys || m.role === 'user') b.textContent = m.text; else render(b, m.text, m.sources);
+  $('#log').append(b); $('#empty').hidden = true; scroll();
+  return b;
+}
+function keep(m) { chat.push(m); chat = chat.slice(-40); store.set('chat', chat); }
+function note(text) { const m = { role: 'assistant', text, sys: true }; keep(m); bubble(m); }
+
+/* ---------- asking Claude ---------- */
+function rules(web, canAct) {
+  let r = `You are Jarvis, the user's personal assistant inside a web page.
+
+Default style: call them "${cfg.name || 'sir'}" now and then. Be blunt: lead with the answer, with no preamble, moralizing or stock disclaimers. Mention a risk only when it really matters. Keep replies short unless the task needs more.
+
+How to work: carry out requests completely without asking for permission first. Where a detail is missing, make a sensible assumption and say what you assumed; ask only if you cannot proceed. If you will not or cannot do something, say so in one sentence and offer the closest thing you can do.
+
+About this page: their local time is ${new Date().toString()}. The screen shows plain text and triple-backtick code blocks only, so other Markdown appears as raw symbols. The page cannot send messages, open apps or control their device.`;
+  if (web) r += '\nWeb search is on for this message, so you cannot change lists or set timers. They can switch search off for that.';
+  else {
+    r += canAct ? '\nUse your tools to manage to-dos, remembered facts and timers. Timers only ring while this page is open. Only say something was done if a tool confirmed it.'
+                : '\nYou cannot change lists or set timers here.';
+    const list = k => items.filter(i => i.kind === k).slice(-40).map(i => `id=${i.id} ${i.done ? '[done] ' : ''}${i.text}`).join('\n') || 'none';
+    r += '\nTo-dos:\n' + list('task') + '\nFacts they asked you to remember:\n' + list('fact');
+  }
+  const custom = getCustom();
+  if (custom) r += "\n\nThe user's own standing instructions follow. Where they differ from the default style or way of working above, theirs win.\n" + custom;
+  return r;
+}
+function offerUndo(it) {
+  const b = el('button', 'copy log-action', 'Undo removing: ' + it.text.slice(0, 40)); b.type = 'button';
+  b.onclick = async () => {
+    const { id, ...doc } = it;
+    try {
+      if (col) await col.doc(id).set(doc);
+      else { items.push(it); store.set('items', items); renderLists(); }
+      b.remove();
+    } catch { saveFailed(); }
+  };
+  $('#log').append(b); scroll();
+}
+const str = { type: 'string' };
+const pageTools = [
+  { name: 'add_task', description: "Add one to-do to the user's list.", inputSchema: { type: 'object', properties: { text: str }, required: ['text'] },
+    execute: async ({ text }) => ({ id: await addItem('task', text) }) },
+  { name: 'complete_task', description: 'Mark a to-do as done, using its id from the list.', inputSchema: { type: 'object', properties: { id: str }, required: ['id'] },
+    execute: async ({ id }) => { if (!items.some(i => i.id === String(id) && i.kind === 'task')) throw new Error('No to-do has that id'); await setDone(String(id), true); return 'done'; } },
+  { name: 'remember', description: 'Save a fact the user asks you to remember.', inputSchema: { type: 'object', properties: { fact: str }, required: ['fact'] },
+    execute: async ({ fact }) => ({ id: await addItem('fact', fact) }) },
+  { name: 'remove_item', description: 'Delete a to-do or a remembered fact by its id, when the user asks. They get an Undo button.', inputSchema: { type: 'object', properties: { id: str }, required: ['id'] },
+    execute: async ({ id }) => { const it = items.find(i => i.id === String(id) && i.kind !== 'instructions'); if (!it) throw new Error('Nothing has that id'); await removeItem(it.id); offerUndo(it); return 'removed'; } },
+  { name: 'set_timer', description: 'Start a countdown timer that rings while the page is open.', inputSchema: { type: 'object', properties: { seconds: { type: 'number' }, label: str }, required: ['seconds'] },
+    execute: ({ seconds, label }) => { setTimer(seconds, label); return 'started'; } }
+];
+const errorText = e => ({
+  not_granted: "This page isn't allowed to use Claude. Turn it on in the page's Permissions menu.",
+  session_expired: 'Your Claude login expired. Log in again, then reload.',
+  sampling_disabled: "Claude isn't available on this account.",
+  rate_limited: e.reason === 'usage_limit' ? "You've hit your Claude usage limit. Try again after it resets." : 'Too many requests at once. Wait a moment, then send again.',
+  refused: 'Claude declined that one.',
+  prompt_too_large: "That's too long. Send a shorter piece.",
+  web_search_unavailable: "Web search isn't available here. Turn it off and send again.",
+  cancelled: 'Stopped.'
+})[e.code] || 'Something went wrong. Send it again.';
+
+function setBusy(on) {
+  document.body.classList.toggle('busy', on);
+  $('#send').textContent = on ? 'Stop' : 'Send';
+}
+async function ask(text) {
+  if (!sample) { $('#settings').showModal(); return; }
+  const m = { role: 'user', text }; keep(m); bubble(m);
+  const out = bubble({ role: 'assistant', text: 'Thinking…' });
+  const web = webOn;
+  ctl = new AbortController(); setBusy(true);
+  try {
+    await dataReady;
+    const limits = await sample.limits().catch(() => null);
+    // Send as much recent chat as fits; the newest message always goes whole.
+    const turns = [];
+    let room = 60000;
+    for (const x of chat.filter(x => !x.sys).reverse()) {
+      if (turns.length && x.text.length > room) break;
+      room -= x.text.length; turns.unshift({ role: x.role, content: x.text });
+    }
+    const opts = { signal: ctl.signal, cache: false, onText: ({ text }) => { render(out, text); scroll(); } };
+    if (web) opts.webSearch = true; else if (limits?.tools) opts.tools = pageTools;
+    const res = await sample([{ role: 'user', content: rules(web, !!opts.tools) }, ...turns], opts);
+    render(out, res.text, res.sources);
+    if (res.truncated) out.append(el('div', 'hint', 'Cut short. Say "continue" for the rest.'));
+    keep({ role: 'assistant', text: res.text, sources: res.sources });
+    setStatus('granted'); speak(res.text);
+  } catch (e) {
+    if (e.text) { render(out, e.text); keep({ role: 'assistant', text: e.text }); out.append(el('div', 'hint', errorText(e))); }
+    else { out.className = 'msg system'; out.textContent = errorText(e); }
+    if (e.code === 'not_granted') setStatus('denied');
+  } finally { ctl = null; setBusy(false); scroll(); }
+}
+
+/* ---------- connection ---------- */
+function setStatus(state) {
+  const text = {
+    granted: ['Connected to your Claude account', 'Connected. Jarvis is running on your Claude account.'],
+    prompt: ['Not connected yet. Open Settings.', 'Press the button and choose Allow.'],
+    denied: ['Claude access is blocked', "You declined access. Turn it on in the page's Permissions menu."],
+    none: ['Not connected. Open Settings.', "You need to be logged in to Claude, with this page opened from its claude.ai link."]
+  }[state] || ['Not connected yet. Open Settings.', 'Press the button and choose Allow.'];
+  $('#status').textContent = text[0]; $('#acct').textContent = text[1];
+  $('#status').classList.toggle('off', state !== 'granted');
+  $('#connect').hidden = state === 'none';
+  $('#connect').disabled = state === 'granted';
+  $('#connect').textContent = state === 'granted' ? 'Connected' : 'Connect to Claude';
+  $('#loginBox').hidden = state !== 'none';
+}
+$('#connect').onclick = async () => {
+  unlockSound();
+  if (!sample) return;
+  $('#acct').textContent = 'Waiting for you to allow it…';
+  try {
+    if (perms) {
+      const r = await perms.request(['sample']);
+      if (r.sample === 'denied' && perms.manage) { setStatus('denied'); await perms.manage().catch(() => {}); setStatus(await perms.state('sample')); }
+      else setStatus(r.sample);
+    } else { await sample('Reply with one word: Online', { cache: false }); setStatus('granted'); }
+  } catch (e) { setStatus(e.code === 'not_granted' ? 'denied' : 'prompt'); $('#acct').textContent = errorText(e); }
+};
+(async () => {
+  $('#connect').disabled = true;
+  [sample, perms] = await Promise.all([use('sample'), use('permissions')]);
+  if (!sample) { setStatus('none'); return; }
+  setStatus(perms ? await perms.state('sample') : 'prompt');
+  const limits = await sample.limits().catch(() => null);
+  $('#web').hidden = !limits?.webSearch;
+})();
+
+/* ---------- voice input (only where the viewer's app supports it) ---------- */
+(async () => {
+  dictation = await use('dictation');
+  if (!dictation) return;
+  $('#mic').hidden = false;
+  dictation.onPartial(({ text }) => $('#heard').textContent = text);
+  dictation.onFinal(({ text }) => { const i = $('#input'); i.value = (i.value + text).replace(/^\s+/, ''); });
+  dictation.onState(({ state }) => {
+    const on = state !== 'idle';
+    $('#mic').setAttribute('aria-pressed', on); $('#mic').textContent = on ? 'Stop listening' : 'Speak';
+    if (!on) $('#heard').textContent = '';
+  });
+  $('#mic').onclick = () => {
+    unlockSound();
+    if (dictation.active()) dictation.stop().catch(() => {});
+    else dictation.start().catch(e => { if (e.code !== 'stopped') $('#heard').textContent = "Voice input isn't available. Type instead."; });
+  };
+})();
+
+/* ---------- controls ---------- */
+$('#form').onsubmit = e => {
+  e.preventDefault();
+  if (ctl) { ctl.abort(); return; }
+  const text = $('#input').value.trim(); if (!text) return;
+  if (!sample) { $('#settings').showModal(); return; }
+  unlockSound(); dictation?.stop().catch(() => {});
+  $('#input').value = ''; ask(text);
+};
+$('#input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); if (!ctl) $('#form').requestSubmit(); } };
+$('#web').onclick = () => { webOn = !webOn; $('#web').setAttribute('aria-pressed', webOn); };
+$('#openSettings').onclick = () => $('#settings').showModal();
+$('#openLists').onclick = () => $('#lists').showModal();
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+$('#custom').oninput = () => { customDirty = true; $('#saveCustom').textContent = 'Save instructions'; };
+$('#saveCustom').onclick = saveCustom;
+$('#settings').addEventListener('close', saveCustom);
+$('#name').value = cfg.name; $('#speak').checked = cfg.speak;
+$('#name').oninput = () => { cfg.name = $('#name').value.replace(/["\n]/g, ''); store.set('cfg', cfg); };
+$('#speak').onchange = () => { cfg.speak = $('#speak').checked; store.set('cfg', cfg); if (cfg.speak) speak('Voice on.'); else window.speechSynthesis?.cancel(); };
+let armed = false;
+$('#clear').onclick = () => {
+  if (ctl) return;
+  if (!armed) { armed = true; $('#clear').textContent = 'Tap again to clear'; setTimeout(() => { armed = false; $('#clear').textContent = 'Clear chat'; }, 3000); return; }
+  armed = false; chat = []; store.set('chat', chat); $('#log').replaceChildren(); $('#empty').hidden = false; $('#clear').textContent = 'Clear chat';
+};
+$('#taskForm').onsubmit = e => {
+  e.preventDefault();
+  const v = $('#taskInput').value.trim(); if (!v) return;
+  $('#taskInput').value = ''; addItem('task', v).catch(saveFailed);
+};
+for (const s of ['Plan my day', 'Set a 10 minute timer', 'Add laundry to my list', 'Write me a Python calculator']) {
+  const b = el('button', '', s); b.type = 'button';
+  b.onclick = () => { if (!ctl) { unlockSound(); ask(s); } };
+  $('#chips').append(b);
+}
+chat.forEach(bubble); renderTimers(); renderLists();
+</script>
+
+</body></html>
